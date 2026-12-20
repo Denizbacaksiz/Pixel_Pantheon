@@ -44,18 +44,23 @@ public class AskerBirimi : MonoBehaviour
     private static AudioClip globalHasarSesi;
     private static AudioClip globalFirlaticiSesi;
     private static AudioSource globalSesKaynagi;
+    private static float sonHasarSesiZamani = -10f;
+    private static float sonFirlaticiSesiZamani = -10f;
 
     public static void SesleriAyarla(AudioClip hasarKlip, AudioClip firlaticiKlip, AudioSource kaynak)
     {
         globalHasarSesi = hasarKlip;
         globalFirlaticiSesi = firlaticiKlip;
         globalSesKaynagi = kaynak;
+        sonHasarSesiZamani = -10f;
+        sonFirlaticiSesiZamani = -10f;
     }
 
     public static void FirlaticiSesiCal()
     {
-        if (globalFirlaticiSesi != null && globalSesKaynagi != null)
+        if (globalFirlaticiSesi != null && globalSesKaynagi != null && Time.unscaledTime - sonFirlaticiSesiZamani >= 0.08f)
         {
+            sonFirlaticiSesiZamani = Time.unscaledTime;
             globalSesKaynagi.pitch = Random.Range(0.93f, 1.07f);
             globalSesKaynagi.PlayOneShot(globalFirlaticiSesi, 0.55f);
         }
@@ -163,7 +168,7 @@ public class AskerBirimi : MonoBehaviour
 
         if (sr != null)
         {
-            int derinlikSirasi = 20 - Mathf.RoundToInt(transform.position.y * 10f);
+            int derinlikSirasi = Mathf.Max(6, 40 - Mathf.RoundToInt(transform.position.y * 10f));
             sr.sortingOrder = derinlikSirasi;
             if (beyazSiluetSr != null) beyazSiluetSr.sortingOrder = derinlikSirasi + 1;
         }
@@ -341,8 +346,9 @@ public class AskerBirimi : MonoBehaviour
     {
         can -= miktar;
 
-        if (globalHasarSesi != null && globalSesKaynagi != null)
+        if (globalHasarSesi != null && globalSesKaynagi != null && Time.unscaledTime - sonHasarSesiZamani >= 0.07f)
         {
+            sonHasarSesiZamani = Time.unscaledTime;
             globalSesKaynagi.pitch = Random.Range(0.92f, 1.08f);
             globalSesKaynagi.PlayOneShot(globalHasarSesi, 0.65f);
         }
@@ -403,7 +409,7 @@ public class MermiObjesi : MonoBehaviour
         SpriteRenderer sr = mObj.AddComponent<SpriteRenderer>();
         sr.sprite = ozelSprite != null ? ozelSprite : VarsayilanOkSpriteOlustur();
         sr.color = ozelSprite != null ? Color.white : renk;
-        sr.sortingOrder = 22;
+        sr.sortingOrder = 90;
 
         if (sr.sprite != null && sr.sprite.bounds.size.x > 0f)
         {

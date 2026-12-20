@@ -60,6 +60,18 @@ public class OyunArayuzVeDuraklatma : MonoBehaviour
 
     void Awake()
     {
+        if (GetComponent<RectTransform>() != null || GetComponent<Button>() != null)
+        {
+            if (Instance == null)
+            {
+                GameObject kaliciObj = new GameObject("OyunArayuzVeDuraklatma_Kalici");
+                OyunArayuzVeDuraklatma kopya = kaliciObj.AddComponent<OyunArayuzVeDuraklatma>();
+                kopya.KopyalaAyarlar(this);
+            }
+            Destroy(this);
+            return;
+        }
+
         if (transform.parent != null)
             transform.SetParent(null);
 
@@ -72,6 +84,19 @@ public class OyunArayuzVeDuraklatma : MonoBehaviour
         Instance = this;
         DontDestroyOnLoad(gameObject);
         PixelifyFontuOtomatikBul();
+    }
+
+    private void KopyalaAyarlar(OyunArayuzVeDuraklatma kaynak)
+    {
+        if (kaynak == null) return;
+        if (kaynak.pixelifyFont != null) pixelifyFont = kaynak.pixelifyFont;
+        anaMenuSahneAdi = kaynak.anaMenuSahneAdi;
+        karakterSecimSahneAdi = kaynak.karakterSecimSahneAdi;
+        oyunSahneAdi = kaynak.oyunSahneAdi;
+        secenekButonKonumu = kaynak.secenekButonKonumu;
+        secenekButonBoyutu = kaynak.secenekButonBoyutu;
+        blurKucultmeOrani = kaynak.blurKucultmeOrani;
+        blurKarartmaYogunlugu = kaynak.blurKarartmaYogunlugu;
     }
 
     void OnEnable()
@@ -119,6 +144,7 @@ public class OyunArayuzVeDuraklatma : MonoBehaviour
         duraklatmaIcerik = null;
         escSeceneklerIcerik = null;
         mevcutSeceneklerPaneli = null;
+        hedefCanvas = null;
         gizlenenAnaMenuElemanlari.Clear();
 
         PixelifyFontuOtomatikBul();
@@ -126,7 +152,8 @@ public class OyunArayuzVeDuraklatma : MonoBehaviour
         string aktifSahne = sahne.name.ToLower();
         anaMenudeMiyiz = aktifSahne.Contains("anamenu") || aktifSahne.Contains("menu");
         bool karakterSecimMi = aktifSahne.Contains("karakter") || aktifSahne.Contains("secim");
-        savasSahnesindeMiyiz = !anaMenudeMiyiz && !karakterSecimMi;
+        bool dusmanTanitimMi = aktifSahne.Contains("dusman");
+        savasSahnesindeMiyiz = !anaMenudeMiyiz && !karakterSecimMi && !dusmanTanitimMi;
 
         if (anaMenudeMiyiz)
         {
@@ -159,10 +186,25 @@ public class OyunArayuzVeDuraklatma : MonoBehaviour
         rt.localRotation = Quaternion.identity;
     }
 
+    private Canvas SahneCanvasiniBul(Scene hedefSahne)
+    {
+        Canvas[] canvaslar = FindObjectsByType<Canvas>(FindObjectsSortMode.None);
+        for (int i = 0; i < canvaslar.Length; i++)
+        {
+            if (canvaslar[i] != null &&
+                canvaslar[i].gameObject.scene == hedefSahne &&
+                canvaslar[i].gameObject.name != "EscOtomatikCanvas")
+            {
+                return canvaslar[i];
+            }
+        }
+        return null;
+    }
+
     private void DontDestroyAltindakiSecenekleriKurtar()
     {
         if (hedefCanvas == null)
-            hedefCanvas = FindFirstObjectByType<Canvas>();
+            hedefCanvas = SahneCanvasiniBul(SceneManager.GetActiveScene());
         if (hedefCanvas == null) return;
 
         Transform hedefPanel = hedefCanvas.transform.Find("AnaButonlarPanel");
@@ -187,15 +229,33 @@ public class OyunArayuzVeDuraklatma : MonoBehaviour
 
     void Update()
     {
+        bool escBasildi = (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame);
+        if (!escBasildi) return;
+
+        if (anaMenudeMiyiz)
+        {
+            if (mevcutSeceneklerPaneli != null && mevcutSeceneklerPaneli.activeSelf)
+                AnaMenuSeceneklerdenGeriDon(mevcutSeceneklerPaneli);
+            return;
+        }
+
         if (!savasSahnesindeMiyiz || blurHazirlaniyorMu) return;
 
-        bool escBasildi = (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame);
-        if (escBasildi)
+        if (oyunDuraklatildiMi)
         {
-            if (oyunDuraklatildiMi)
-                OyunaDevamEt();
+            if (escSeceneklerIcerik != null && escSeceneklerIcerik.activeSelf)
+            {
+                escSeceneklerIcerik.SetActive(false);
+                if (duraklatmaIcerik != null) duraklatmaIcerik.SetActive(true);
+            }
             else
-                StartCoroutine(BlurluDuraklatmaRutini());
+            {
+                OyunaDevamEt();
+            }
+        }
+        else
+        {
+            StartCoroutine(BlurluDuraklatmaRutini());
         }
     }
 
@@ -241,7 +301,7 @@ public class OyunArayuzVeDuraklatma : MonoBehaviour
     private void AnaMenuButonlariniHazirla()
     {
         if (hedefCanvas == null)
-            hedefCanvas = FindFirstObjectByType<Canvas>();
+            hedefCanvas = SahneCanvasiniBul(SceneManager.GetActiveScene());
 
         Button[] butonlar = FindObjectsByType<Button>(FindObjectsInactive.Include);
         RectTransform baslaRect = null;
@@ -371,7 +431,7 @@ public class OyunArayuzVeDuraklatma : MonoBehaviour
 
     private void AnaMenuSeceneklerPaneliniHazirlaVeGizle()
     {
-        hedefCanvas = FindFirstObjectByType<Canvas>();
+        hedefCanvas = SahneCanvasiniBul(SceneManager.GetActiveScene());
         if (hedefCanvas == null) return;
 
         Transform eskiPanel = hedefCanvas.transform.Find("SeceneklerBordoPanel");
@@ -468,10 +528,10 @@ public class OyunArayuzVeDuraklatma : MonoBehaviour
 
         YaziOlustur(konteyner.transform, "SEÇENEKLER", new Vector2(0f, 225f), 42f, new Color(1f, 0.90f, 0.55f));
 
-        YaziOlustur(konteyner.transform, "ANA MENÜ MÜZİĞİ", new Vector2(-95f, 110f), 26f, Color.white);
+        YaziOlustur(konteyner.transform, "MÜZİK SESİ (MENÜ & OYUN)", new Vector2(-95f, 110f), 26f, Color.white);
         menuSesYuzdeText = YaziOlustur(konteyner.transform, "%70", new Vector2(215f, 110f), 26f, new Color(1f, 0.88f, 0.45f));
 
-        PikselKareButonOlustur(konteyner.transform, "-", new Vector2(-265f, 52f), () =>
+        PikselKareButonOlustur(konteyner.transform, "-", new Vector2(-262f, 52f), () =>
         {
             float yeni = Mathf.Clamp01((menuSesSlider != null ? menuSesSlider.value : 0.7f) - 0.1f);
             MenuSesDegisti(yeni);
@@ -480,17 +540,17 @@ public class OyunArayuzVeDuraklatma : MonoBehaviour
 
         menuSesSlider = SliderOlustur(konteyner.transform, new Vector2(0f, 52f), MenuSesDegisti);
 
-        PikselKareButonOlustur(konteyner.transform, "+", new Vector2(265f, 52f), () =>
+        PikselKareButonOlustur(konteyner.transform, "+", new Vector2(262f, 52f), () =>
         {
             float yeni = Mathf.Clamp01((menuSesSlider != null ? menuSesSlider.value : 0.7f) + 0.1f);
             MenuSesDegisti(yeni);
             if (menuSesSlider != null) menuSesSlider.SetValueWithoutNotify(yeni);
         });
 
-        YaziOlustur(konteyner.transform, "OYUN VE EFEKT SESİ", new Vector2(-95f, -35f), 26f, Color.white);
+        YaziOlustur(konteyner.transform, "EFEKT SESİ (SFX)", new Vector2(-95f, -35f), 26f, Color.white);
         oyunSesYuzdeText = YaziOlustur(konteyner.transform, "%80", new Vector2(215f, -35f), 26f, new Color(1f, 0.88f, 0.45f));
 
-        PikselKareButonOlustur(konteyner.transform, "-", new Vector2(-265f, -93f), () =>
+        PikselKareButonOlustur(konteyner.transform, "-", new Vector2(-262f, -93f), () =>
         {
             float yeni = Mathf.Clamp01((oyunSesSlider != null ? oyunSesSlider.value : 0.8f) - 0.1f);
             OyunSesDegisti(yeni);
@@ -499,7 +559,7 @@ public class OyunArayuzVeDuraklatma : MonoBehaviour
 
         oyunSesSlider = SliderOlustur(konteyner.transform, new Vector2(0f, -93f), OyunSesDegisti);
 
-        PikselKareButonOlustur(konteyner.transform, "+", new Vector2(265f, -93f), () =>
+        PikselKareButonOlustur(konteyner.transform, "+", new Vector2(262f, -93f), () =>
         {
             float yeni = Mathf.Clamp01((oyunSesSlider != null ? oyunSesSlider.value : 0.8f) + 0.1f);
             OyunSesDegisti(yeni);
@@ -549,16 +609,21 @@ public class OyunArayuzVeDuraklatma : MonoBehaviour
 
     private void OyunIciEscUIKur()
     {
-        hedefCanvas = FindFirstObjectByType<Canvas>();
-        if (hedefCanvas == null)
-        {
-            GameObject canvasObj = new GameObject("EscOtomatikCanvas");
-            hedefCanvas = canvasObj.AddComponent<Canvas>();
-            hedefCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            hedefCanvas.sortingOrder = 500;
-            canvasObj.AddComponent<CanvasScaler>();
-            canvasObj.AddComponent<GraphicRaycaster>();
-        }
+        GameObject eskiEscCanvas = GameObject.Find("EscOtomatikCanvas");
+        if (eskiEscCanvas != null) Destroy(eskiEscCanvas);
+
+        GameObject canvasObj = new GameObject("EscOtomatikCanvas");
+        hedefCanvas = canvasObj.AddComponent<Canvas>();
+        hedefCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        hedefCanvas.sortingOrder = 500;
+
+        CanvasScaler scaler = canvasObj.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+        scaler.matchWidthOrHeight = 0f;
+
+        canvasObj.AddComponent<GraphicRaycaster>();
 
         escDuraklatmaPerdesi = new GameObject("EscDuraklatmaBlurPerdesi");
         escDuraklatmaPerdesi.transform.SetParent(hedefCanvas.transform, false);
@@ -612,14 +677,14 @@ public class OyunArayuzVeDuraklatma : MonoBehaviour
 
         YaziOlustur(duraklatmaIcerik.transform, "OYUN DURAKLATILDI", new Vector2(0f, 170f), 38f, new Color(1f, 0.90f, 0.55f));
 
-        ButonOlustur(duraklatmaIcerik.transform, "DEVAM ET", new Vector2(0f, 55f), new Vector2(380f, 64f), new Color(0.18f, 0.52f, 0.26f), OyunaDevamEt);
-        ButonOlustur(duraklatmaIcerik.transform, "SEÇENEKLER (SES)", new Vector2(0f, -40f), new Vector2(380f, 64f), new Color(0.22f, 0.34f, 0.55f), () =>
+        ButonOlustur(duraklatmaIcerik.transform, "OYUNA DEVAM ET", new Vector2(0f, 55f), new Vector2(380f, 64f), new Color(0.18f, 0.52f, 0.26f), OyunaDevamEt);
+        ButonOlustur(duraklatmaIcerik.transform, "SEÇENEKLER", new Vector2(0f, -40f), new Vector2(380f, 64f), new Color(0.22f, 0.34f, 0.55f), () =>
         {
             duraklatmaIcerik.SetActive(false);
             escSeceneklerIcerik.SetActive(true);
             SliderDegerleriniGuncelle();
         });
-        ButonOlustur(duraklatmaIcerik.transform, "ANA MENÜYE ÇIK", new Vector2(0f, -135f), new Vector2(380f, 64f), new Color(0.58f, 0.16f, 0.16f), AnaMenuyeCik);
+        ButonOlustur(duraklatmaIcerik.transform, "ÇIKIŞ YAP", new Vector2(0f, -135f), new Vector2(380f, 64f), new Color(0.58f, 0.16f, 0.16f), AnaMenuyeCik);
 
         escSeceneklerIcerik = new GameObject("EscSeceneklerIcerik");
         escSeceneklerIcerik.transform.SetParent(kutu.transform, false);
@@ -639,29 +704,46 @@ public class OyunArayuzVeDuraklatma : MonoBehaviour
         blurHazirlaniyorMu = true;
         yield return new WaitForEndOfFrame();
 
-        Texture2D hamEkran = ScreenCapture.CaptureScreenshotAsTexture();
-        if (hamEkran != null)
+        try
         {
-            if (yakalananBlurDoku != null)
-                Destroy(yakalananBlurDoku);
+            Texture2D hamEkran = ScreenCapture.CaptureScreenshotAsTexture();
+            if (hamEkran != null)
+            {
+                if (yakalananBlurDoku != null)
+                    Destroy(yakalananBlurDoku);
 
-            yakalananBlurDoku = DokuyuBulaniklastir(hamEkran, blurKucultmeOrani);
-            Destroy(hamEkran);
+                yakalananBlurDoku = DokuyuBulaniklastir(hamEkran, blurKucultmeOrani);
+                Destroy(hamEkran);
+            }
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning("Blur yakalama hatası: " + e.Message);
         }
 
         if (escDuraklatmaPerdesi == null)
             OyunIciEscUIKur();
 
         if (gercekBlurRawImage != null && yakalananBlurDoku != null)
+        {
             gercekBlurRawImage.texture = yakalananBlurDoku;
+            gercekBlurRawImage.color = Color.white;
+        }
+        else if (gercekBlurRawImage != null)
+        {
+            gercekBlurRawImage.color = new Color(0.05f, 0.06f, 0.10f, 0.75f);
+        }
 
         oyunDuraklatildiMi = true;
         Time.timeScale = 0f;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
 
-        escDuraklatmaPerdesi.SetActive(true);
-        escDuraklatmaPerdesi.transform.SetAsLastSibling();
+        if (escDuraklatmaPerdesi != null)
+        {
+            escDuraklatmaPerdesi.SetActive(true);
+            escDuraklatmaPerdesi.transform.SetAsLastSibling();
+        }
 
         if (duraklatmaIcerik != null) duraklatmaIcerik.SetActive(true);
         if (escSeceneklerIcerik != null) escSeceneklerIcerik.SetActive(false);
@@ -708,6 +790,15 @@ public class OyunArayuzVeDuraklatma : MonoBehaviour
         if (escDuraklatmaPerdesi != null) escDuraklatmaPerdesi.SetActive(false);
     }
 
+    public void OyundanCik()
+    {
+        Time.timeScale = 1f;
+        Application.Quit();
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#endif
+    }
+
     public void AnaMenuyeCik()
     {
         oyunDuraklatildiMi = false;
@@ -740,6 +831,7 @@ public class OyunArayuzVeDuraklatma : MonoBehaviour
         tmp.fontSize = boyut;
         tmp.color = renk;
         tmp.alignment = TextAlignmentOptions.Center;
+        tmp.raycastTarget = false;
         if (pixelifyFont != null) tmp.font = pixelifyFont;
         return tmp;
     }
@@ -771,7 +863,7 @@ public class OyunArayuzVeDuraklatma : MonoBehaviour
         btnObj.transform.SetParent(ebeveyn, false);
         RectTransform rect = btnObj.AddComponent<RectTransform>();
         rect.anchoredPosition = konum;
-        rect.sizeDelta = new Vector2(46f, 46f);
+        rect.sizeDelta = new Vector2(40f, 40f);
 
         Image img = btnObj.AddComponent<Image>();
         img.color = new Color(0.18f, 0.12f, 0.14f, 1f);
@@ -783,7 +875,8 @@ public class OyunArayuzVeDuraklatma : MonoBehaviour
         Button btn = btnObj.AddComponent<Button>();
         btn.onClick.AddListener(tiklamaOlayi);
 
-        YaziOlustur(btnObj.transform, sembol, Vector2.zero, 30f, new Color(1f, 0.90f, 0.55f));
+        TextMeshProUGUI sembolTmp = YaziOlustur(btnObj.transform, sembol, Vector2.zero, 28f, new Color(1f, 0.90f, 0.55f));
+        sembolTmp.GetComponent<RectTransform>().sizeDelta = new Vector2(36f, 36f);
     }
 
     private Slider SliderOlustur(Transform ebeveyn, Vector2 konum, UnityEngine.Events.UnityAction<float> degisimOlayi)

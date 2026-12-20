@@ -24,10 +24,10 @@ MonoBehaviour:
   saldiriMenzili: 0.65
   ozelMermiSprite: {fileID: 0}
   mermiRengi: {r: 1, g: 0.9, b: 0.3, a: 1}
-  temelHasar: 10
+  temelHasar: 40
   temelSaldiriHizi: 1.44
   temelFirlatilabilirVeyaBirimSayisi: 2
-  seviyeBasiHasarArtisi: 8.48
+  seviyeBasiHasarArtisi: 30
   seviyeBasiHizArtisi: 0.25
   kacSeviyedeBirEkstraMermi: 2
   ekstraHasarBonusu: 5

@@ -41,16 +41,4 @@ public class OyunKartVerisi : ScriptableObject
     public float ekstraHizBonusu = 0.3f;
     public float ekstraCanBonusu = 15f;
     public int ekstraMermiBonusu = 0;
-
-    public float SeviyeHasariniGetir(int seviye)
-    {
-        int s = Mathf.Max(1, seviye);
-        return temelHasar + ((s - 1) * seviyeBasiHasarArtisi);
-    }
-
-    public float SeviyeSaldiriHiziniGetir(int seviye)
-    {
-        int s = Mathf.Max(1, seviye);
-        return temelSaldiriHizi + ((s - 1) * seviyeBasiHizArtisi);
-    }
 }

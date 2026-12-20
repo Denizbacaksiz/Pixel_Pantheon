@@ -59,7 +59,6 @@ public class DusmanTanitimYoneticisi : MonoBehaviour
             dusmanIndexleri[0] = PlayerPrefs.GetInt("Dusman1Index");
             dusmanIndexleri[1] = PlayerPrefs.GetInt("Dusman2Index");
             dusmanIndexleri[2] = PlayerPrefs.GetInt("Dusman3Index");
-            PlayerPrefs.DeleteKey("Dusman1Index");
         }
         else
         {

@@ -121,19 +121,4 @@ public class SavasFaziYoneticisi : MonoBehaviour
     {
         return Instance != null && Instance.SavasBasladiMi;
     }
-
-    public static bool SaldiriIzniVarMi(bool logYaz = false)
-    {
-        if (Instance == null)
-            return true;
-
-        if (!Instance.SavasBasladiMi)
-        {
-            if (logYaz)
-                Debug.Log("[SavasFazi] Dizilim bitmeden saldırı/yıldırım engellendi.");
-            return false;
-        }
-
-        return true;
-    }
 }

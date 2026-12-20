@@ -71,6 +71,17 @@ public class IzgaraHucresi : MonoBehaviour
         Shader beyazShader = Shader.Find("GUI/Text Shader");
         if (beyazShader != null)
             beyazFlasMateryali = new Material(beyazShader);
+
+        DerinlikSirasiniGuncelle();
+    }
+
+    private void DerinlikSirasiniGuncelle()
+    {
+        int derinlikSirasi = Mathf.Max(6, 40 - Mathf.RoundToInt(transform.position.y * 10f));
+        if (binaGorseli != null)
+            binaGorseli.sortingOrder = derinlikSirasi;
+        if (seviyeEtiketi != null)
+            seviyeEtiketi.sortingOrder = derinlikSirasi + 2;
     }
 
     public void SeviyeFontuAyarla(TMP_FontAsset yeniFont)
@@ -199,6 +210,7 @@ public class IzgaraHucresi : MonoBehaviour
         }
 
         StatlariVeGorseliGuncelle();
+        DerinlikSirasiniGuncelle();
 
         if (yerlesenKart.kartTuru != KartTuru.Asker)
             StartCoroutine(BeyazFlasVePunchEfekti());

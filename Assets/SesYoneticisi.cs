@@ -13,7 +13,12 @@ public class SesYoneticisi : MonoBehaviour
     [Range(0f, 1f)] public float menuMuzikSesi = 0.7f;
     [Range(0f, 1f)] public float oyunSesi = 0.8f;
 
+    [Header("Müzik Denge Çarpanları (Dosya Ses Farkı İçin)")]
+    [Range(0f, 1f)] public float menuMuzikCarpani = 1.0f;
+    [Range(0f, 1f)] public float oyunMuzikCarpani = 0.45f;
+
     private AudioSource muzikKaynagi;
+    private bool suAnAnaMenudeMi = true;
 
     void Awake()
     {
@@ -32,6 +37,7 @@ public class SesYoneticisi : MonoBehaviour
 
         muzikKaynagi.loop = true;
         muzikKaynagi.playOnAwake = false;
+        muzikKaynagi.priority = 0;
 
         // Kayıtlı ayarları yükle
         menuMuzikSesi = PlayerPrefs.GetFloat("Ayar_MenuSesi", 0.7f);
@@ -57,10 +63,10 @@ public class SesYoneticisi : MonoBehaviour
 
     private void SahneyeGoreMuzikCal(string sahneAdi)
     {
-        bool anaMenudeMi = sahneAdi.ToLower().Contains("anamenu") || sahneAdi.ToLower().Contains("menu");
-        AudioClip hedefKlip = anaMenudeMi ? anaMenuMuzigi : (oyunIciMuzigi != null ? oyunIciMuzigi : anaMenuMuzigi);
+        suAnAnaMenudeMi = sahneAdi.ToLower().Contains("anamenu") || sahneAdi.ToLower().Contains("menu");
+        AudioClip hedefKlip = suAnAnaMenudeMi ? anaMenuMuzigi : (oyunIciMuzigi != null ? oyunIciMuzigi : anaMenuMuzigi);
 
-        muzikKaynagi.volume = anaMenudeMi ? menuMuzikSesi : oyunSesi;
+        MuzikSesiniUygula();
 
         if (hedefKlip != null && muzikKaynagi.clip != hedefKlip)
         {
@@ -71,6 +77,8 @@ public class SesYoneticisi : MonoBehaviour
         {
             muzikKaynagi.Play();
         }
+
+        OyunSfxSesiniUygula();
     }
 
     public void MenuSesiniAyarla(float yeniDeger)
@@ -79,11 +87,14 @@ public class SesYoneticisi : MonoBehaviour
         PlayerPrefs.SetFloat("Ayar_MenuSesi", menuMuzikSesi);
         PlayerPrefs.Save();
 
-        string aktifSahne = SceneManager.GetActiveScene().name.ToLower();
-        if (aktifSahne.Contains("anamenu") || aktifSahne.Contains("menu"))
-        {
-            if (muzikKaynagi != null) muzikKaynagi.volume = menuMuzikSesi;
-        }
+        MuzikSesiniUygula();
+    }
+
+    private void MuzikSesiniUygula()
+    {
+        if (muzikKaynagi == null) return;
+        float carpan = suAnAnaMenudeMi ? menuMuzikCarpani : oyunMuzikCarpani;
+        muzikKaynagi.volume = Mathf.Clamp01(menuMuzikSesi * carpan);
     }
 
     public void OyunSesiniAyarla(float yeniDeger)
@@ -92,13 +103,11 @@ public class SesYoneticisi : MonoBehaviour
         PlayerPrefs.SetFloat("Ayar_OyunSesi", oyunSesi);
         PlayerPrefs.Save();
 
-        string aktifSahne = SceneManager.GetActiveScene().name.ToLower();
-        if (!aktifSahne.Contains("anamenu") && !aktifSahne.Contains("menu"))
-        {
-            if (muzikKaynagi != null) muzikKaynagi.volume = oyunSesi;
-        }
+        OyunSfxSesiniUygula();
+    }
 
-        // Oyun içi tüm efekt (SFX) seslerini anlık güncelle
+    private void OyunSfxSesiniUygula()
+    {
         OyunDesteYoneticisi deste = FindFirstObjectByType<OyunDesteYoneticisi>();
         if (deste != null)
         {

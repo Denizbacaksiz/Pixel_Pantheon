@@ -466,7 +466,7 @@ MonoBehaviour:
   - {fileID: 5733248215020425615, guid: a39ca6fb8622cc74a8a185821373a7e1, type: 3}
   ozelCursorSprite: {fileID: 0}
   cursorOpaklik: 0.88
-  yildirimBeklemeSuresi: 0.65
+  yildirimBeklemeSuresi: 1
   yildirimEtkiYaricapi: 0.37
   yildirimGorselOlcegi: 1
   eldekiKartSlotlari:

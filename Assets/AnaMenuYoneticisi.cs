@@ -42,16 +42,6 @@ public class AnaMenuYoneticisi : MonoBehaviour
         if (seceneklerPaneli != null) seceneklerPaneli.SetActive(true);
     }
 
-    // Karakter Seçim Paneli'ndeki bir krala (örn: "ZEUS SEÇ") tıklandığında çalışır
-    public void KrallaOyunuBaslat(string secilenKralAdi)
-    {
-        // Seçilen kralın adını bir sonraki sahnede (SampleScene) okumak için hafızaya kaydet
-        PlayerPrefs.SetString("SecilenKral", secilenKralAdi);
-        PlayerPrefs.Save();
-
-        SceneManager.LoadScene("SampleScene");
-    }
-
     // "ÇIKIŞ" butonuna bağlanacak
     public void OyundanCik()
     {

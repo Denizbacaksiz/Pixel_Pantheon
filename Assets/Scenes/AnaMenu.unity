@@ -680,14 +680,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.4867924, g: 0.14603767, b: 0.14603767, a: 1}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 2624794127588598534, guid: 0a5f98a3d8b83ee40b8454b5253ff031, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -718,7 +718,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ArkaPlanHareket
   hareketMiktari: 15
-  hiz: 0.4
+  hiz: 0.12
 --- !u!1 &1334038517
 GameObject:
   m_ObjectHideFlags: 0
@@ -1410,6 +1410,8 @@ MonoBehaviour:
   oyunIciMuzigi: {fileID: 8300000, guid: 1a7cf1b5c10e5b44cb65c1c65e039bff, type: 3}
   menuMuzikSesi: 0.43
   oyunSesi: 0.46
+  menuMuzikCarpani: 1
+  oyunMuzikCarpani: 0.45
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

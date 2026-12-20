@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using UnityEngine.InputSystem;
+using UnityEngine.EventSystems;
 using TMPro;
 
 [System.Serializable]
@@ -58,7 +59,7 @@ public class OyunDesteYoneticisi : MonoBehaviour
     public List<Sprite> ozelYildirimKareleri = new List<Sprite>();
     public Sprite ozelCursorSprite;
     [Range(0.2f, 1f)] public float cursorOpaklik = 0.88f;
-    public float yildirimBeklemeSuresi = 0.65f;
+    public float yildirimBeklemeSuresi = 1f;
     public float yildirimEtkiYaricapi = 0.72f;
     public float yildirimGorselOlcegi = 1.0f;
 
@@ -77,7 +78,6 @@ public class OyunDesteYoneticisi : MonoBehaviour
     public float kalpBoyutu = 46f;
     public float kalplerArasiBosluk = 12f;
     public TextMeshProUGUI ayGostergeYazisi;
-    public TextMeshProUGUI canGostergeYazisi;
 
     [Header("12. Ay Kırmızı Boss Uyarısı ve Oyun Sonu UI")]
     public Image kirmiziAlarmPerdesi;
@@ -101,6 +101,10 @@ public class OyunDesteYoneticisi : MonoBehaviour
     private Sprite doluPikselKalpSprite;
     private Sprite bosPikselKalpSprite;
 
+    private bool otoSaldiriAktif = false;
+    private Image otoButonArkaPlan;
+    private TextMeshProUGUI otoButonYazisi;
+
     void Start()
     {
         Cursor.lockState = CursorLockMode.None;
@@ -108,10 +112,15 @@ public class OyunDesteYoneticisi : MonoBehaviour
 
         sesKaynagi = GetComponent<AudioSource>();
         if (sesKaynagi == null) sesKaynagi = gameObject.AddComponent<AudioSource>();
+        sesKaynagi.priority = 160;
+        sesKaynagi.volume = SesYoneticisi.Instance != null
+            ? SesYoneticisi.Instance.oyunSesi
+            : PlayerPrefs.GetFloat("Ayar_OyunSesi", 0.8f);
         AskerBirimi.SesleriAyarla(karakterHasarSesi, firlaticiSesi, sesKaynagi);
 
         UstAyVeUyariArayuzunuHazirla();
         SolUstPikselKalpleriOlustur();
+        OtoSaldiriButonuOlustur();
         UIIzometrikCursorOlustur();
 
         if (Camera.main != null)
@@ -151,9 +160,24 @@ public class OyunDesteYoneticisi : MonoBehaviour
         }
     }
 
+    private Canvas SahneCanvasiniBul()
+    {
+        Canvas[] canvaslar = FindObjectsByType<Canvas>(FindObjectsSortMode.None);
+        for (int i = 0; i < canvaslar.Length; i++)
+        {
+            if (canvaslar[i] != null &&
+                canvaslar[i].gameObject.scene == gameObject.scene &&
+                canvaslar[i].gameObject.name != "EscOtomatikCanvas")
+            {
+                return canvaslar[i];
+            }
+        }
+        return null;
+    }
+
     private void UstAyVeUyariArayuzunuHazirla()
     {
-        Canvas hedefCanvas = FindFirstObjectByType<Canvas>();
+        Canvas hedefCanvas = SahneCanvasiniBul();
         if (hedefCanvas == null) return;
 
         if (kirmiziAlarmPerdesi == null)
@@ -230,11 +254,8 @@ public class OyunDesteYoneticisi : MonoBehaviour
 
     private void SolUstPikselKalpleriOlustur()
     {
-        Canvas hedefCanvas = FindFirstObjectByType<Canvas>();
+        Canvas hedefCanvas = SahneCanvasiniBul();
         if (hedefCanvas == null) return;
-
-        if (canGostergeYazisi != null)
-            canGostergeYazisi.gameObject.SetActive(false);
 
         doluPikselKalpSprite = ozelDoluKalpSprite != null ? ozelDoluKalpSprite : PikselKalpSpriteOlustur(doluMu: true);
         bosPikselKalpSprite = ozelBosKalpSprite != null ? ozelBosKalpSprite : PikselKalpSpriteOlustur(doluMu: false);
@@ -313,9 +334,72 @@ public class OyunDesteYoneticisi : MonoBehaviour
         return Sprite.Create(tex, new Rect(0, 0, genislik, yukseklik), new Vector2(0.5f, 0.5f), 16f);
     }
 
+    private void OtoSaldiriButonuOlustur()
+    {
+        Canvas hedefCanvas = SahneCanvasiniBul();
+        if (hedefCanvas == null) return;
+
+        GameObject btnObj = new GameObject("OtoSaldiriButonu");
+        btnObj.transform.SetParent(hedefCanvas.transform, false);
+
+        RectTransform rect = btnObj.AddComponent<RectTransform>();
+        rect.anchorMin = new Vector2(1f, 1f);
+        rect.anchorMax = new Vector2(1f, 1f);
+        rect.pivot = new Vector2(1f, 1f);
+        rect.anchoredPosition = new Vector2(-36f, -36f);
+        rect.sizeDelta = new Vector2(165f, 52f);
+
+        otoButonArkaPlan = btnObj.AddComponent<Image>();
+        otoButonArkaPlan.color = new Color(0.14f, 0.14f, 0.18f, 0.88f);
+
+        Outline kenar = btnObj.AddComponent<Outline>();
+        kenar.effectColor = new Color(0.92f, 0.76f, 0.30f, 1f);
+        kenar.effectDistance = new Vector2(2f, -2f);
+
+        Button btn = btnObj.AddComponent<Button>();
+        btn.onClick.AddListener(OtoSaldiriyiDegistir);
+
+        GameObject yaziObj = new GameObject("OtoButonYazi");
+        yaziObj.transform.SetParent(btnObj.transform, false);
+        RectTransform yRect = yaziObj.AddComponent<RectTransform>();
+        yRect.anchorMin = Vector2.zero;
+        yRect.anchorMax = Vector2.one;
+        yRect.offsetMin = Vector2.zero;
+        yRect.offsetMax = Vector2.zero;
+
+        otoButonYazisi = yaziObj.AddComponent<TextMeshProUGUI>();
+        otoButonYazisi.alignment = TextAlignmentOptions.Center;
+        otoButonYazisi.fontSize = 24f;
+        otoButonYazisi.raycastTarget = false;
+        if (pixelifyFont != null) otoButonYazisi.font = pixelifyFont;
+
+        OtoButonGorseliniGuncelle();
+    }
+
+    private void OtoSaldiriyiDegistir()
+    {
+        otoSaldiriAktif = !otoSaldiriAktif;
+        OtoButonGorseliniGuncelle();
+    }
+
+    private void OtoButonGorseliniGuncelle()
+    {
+        if (otoButonArkaPlan != null)
+        {
+            otoButonArkaPlan.color = otoSaldiriAktif
+                ? new Color(0.16f, 0.56f, 0.28f, 0.95f)
+                : new Color(0.14f, 0.14f, 0.18f, 0.88f);
+        }
+        if (otoButonYazisi != null)
+        {
+            otoButonYazisi.text = otoSaldiriAktif ? "OTO: AÇIK" : "OTO: KAPALI";
+            otoButonYazisi.color = otoSaldiriAktif ? new Color(1f, 0.95f, 0.65f) : Color.white;
+        }
+    }
+
     private void UIIzometrikCursorOlustur()
     {
-        Canvas hedefCanvas = FindFirstObjectByType<Canvas>();
+        Canvas hedefCanvas = SahneCanvasiniBul();
         if (hedefCanvas == null) return;
 
         GameObject cursorObj = new GameObject("IzometrikHedefCursorUI");
@@ -337,6 +421,12 @@ public class OyunDesteYoneticisi : MonoBehaviour
 
     void Update()
     {
+        if (Time.timeScale == 0f)
+        {
+            if (uiCursorImage != null) uiCursorImage.enabled = false;
+            return;
+        }
+
         if (Cursor.lockState != CursorLockMode.None)
             Cursor.lockState = CursorLockMode.None;
 
@@ -371,14 +461,30 @@ public class OyunDesteYoneticisi : MonoBehaviour
                     : new Color(0.85f, 0.95f, 1f, cursorOpaklik * 0.72f);
             }
 
-            if (solTikBasildiMi && atisaHazirMi)
+            if (otoSaldiriAktif)
             {
-                anaBinaAtisSayaci = 0f;
-                Cursor.lockState = CursorLockMode.None;
-                StartCoroutine(CursorVurusNabzi());
+                if (atisaHazirMi)
+                {
+                    AskerBirimi hedefDusman = EnYakinCanliDusmaniBul();
+                    if (hedefDusman != null)
+                    {
+                        anaBinaAtisSayaci = 0f;
+                        GokyuzundenYildirimCak(hedefDusman.transform.position);
+                    }
+                }
+            }
+            else if (solTikBasildiMi && atisaHazirMi)
+            {
+                bool uiUzerindeMi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+                if (!uiUzerindeMi)
+                {
+                    anaBinaAtisSayaci = 0f;
+                    Cursor.lockState = CursorLockMode.None;
+                    StartCoroutine(CursorVurusNabzi());
 
-                Vector2 hedefDunyaNoktasi = FareDunyaNoktasiBul(fareEkranPozisyonu);
-                GokyuzundenYildirimCak(hedefDunyaNoktasi);
+                    Vector2 hedefDunyaNoktasi = FareDunyaNoktasiBul(fareEkranPozisyonu);
+                    GokyuzundenYildirimCak(hedefDunyaNoktasi);
+                }
             }
         }
         else if (uiCursorImage != null)
@@ -388,6 +494,28 @@ public class OyunDesteYoneticisi : MonoBehaviour
                 ? new Color(1f, 0.85f, 0.35f, cursorOpaklik * 0.55f)
                 : new Color(1f, 1f, 1f, cursorOpaklik);
         }
+    }
+
+    private AskerBirimi EnYakinCanliDusmaniBul()
+    {
+        AskerBirimi[] tumAskerler = FindObjectsByType<AskerBirimi>(FindObjectsSortMode.None);
+        Vector3 referansNokta = AnaBinaKonumunuGetir();
+        float enKisaMesafe = float.MaxValue;
+        AskerBirimi enYakin = null;
+
+        for (int i = 0; i < tumAskerler.Length; i++)
+        {
+            AskerBirimi asker = tumAskerler[i];
+            if (asker == null || !asker.dusmanMi || asker.can <= 0f) continue;
+
+            float mesafe = Vector2.Distance(referansNokta, asker.transform.position);
+            if (mesafe < enKisaMesafe)
+            {
+                enKisaMesafe = mesafe;
+                enYakin = asker;
+            }
+        }
+        return enYakin;
     }
 
     private Vector2 FareDunyaNoktasiBul(Vector2 fareEkranPos)
@@ -560,7 +688,7 @@ public class OyunDesteYoneticisi : MonoBehaviour
                     break;
                 }
             }
-            EliUceTamamlaVeHizala();
+            EliUceTamamlaVeHizala(garantiAsker: true);
             return;
         }
 
@@ -595,7 +723,7 @@ public class OyunDesteYoneticisi : MonoBehaviour
         return sayac;
     }
 
-    private void EliUceTamamlaVeHizala()
+    private void EliUceTamamlaVeHizala(bool garantiAsker = false)
     {
         if (aktifKralDestesi == null) return;
         List<OyunKartVerisi> havuz = aktifKralDestesi.TumHavuzuGetir(anaBinaDahil: true);
@@ -611,11 +739,37 @@ public class OyunDesteYoneticisi : MonoBehaviour
             }
         }
 
+        bool askerVerildi = false;
+        if (garantiAsker)
+        {
+            for (int i = 0; i < eldekiKartSlotlari.Count; i++)
+            {
+                if (eldekiKartSlotlari[i] != null &&
+                    eldekiKartSlotlari[i].gameObject.activeSelf &&
+                    eldekiKartSlotlari[i].kartVerisi != null &&
+                    eldekiKartSlotlari[i].kartVerisi.kartTuru == KartTuru.Asker)
+                {
+                    askerVerildi = true;
+                    break;
+                }
+            }
+        }
+
         for (int i = 0; i < eldekiKartSlotlari.Count; i++)
         {
             if (eldekiKartSlotlari[i] != null && !eldekiKartSlotlari[i].gameObject.activeSelf)
             {
-                OyunKartVerisi yeniKart = agirlikliHavuz[Random.Range(0, agirlikliHavuz.Count)];
+                OyunKartVerisi yeniKart;
+                if (garantiAsker && !askerVerildi && aktifKralDestesi.askerKartlari != null && aktifKralDestesi.askerKartlari.Count > 0)
+                {
+                    yeniKart = aktifKralDestesi.askerKartlari[Random.Range(0, aktifKralDestesi.askerKartlari.Count)];
+                    askerVerildi = true;
+                }
+                else
+                {
+                    yeniKart = agirlikliHavuz[Random.Range(0, agirlikliHavuz.Count)];
+                }
+
                 eldekiKartSlotlari[i].gameObject.SetActive(true);
                 eldekiKartSlotlari[i].KartiGorsellestir(yeniKart);
             }
@@ -706,29 +860,30 @@ public class OyunDesteYoneticisi : MonoBehaviour
         }
 
         List<AskerBirimi> dusmanlar = new List<AskerBirimi>();
-        bool profilKullan = (dusmanProfilleri != null && dusmanProfilleri.Count > 0);
+        List<DusmanAskerProfili> uygunDusmanProfilleri = AyinDusmanProfilleriniGetir();
+        bool profilKullan = (uygunDusmanProfilleri.Count > 0);
 
         if (profilKullan || dusmanAskerSpritelari.Count > 0)
         {
             int toplamDusman = sonSavasMi ? 24 : Mathf.RoundToInt(1.5f + (mevcutAy * 1.4f));
 
-            DusmanAskerProfili yakinProfil = null;
-            DusmanAskerProfili uzakProfil = null;
+            List<DusmanAskerProfili> yakinProfiller = new List<DusmanAskerProfili>();
+            List<DusmanAskerProfili> uzakProfiller = new List<DusmanAskerProfili>();
             Sprite birincilSprite = null;
             Sprite ikincilSprite = null;
 
             if (profilKullan)
             {
-                for (int p = 0; p < dusmanProfilleri.Count; p++)
+                for (int p = 0; p < uygunDusmanProfilleri.Count; p++)
                 {
-                    if (!dusmanProfilleri[p].uzakciMenzilliMi && yakinProfil == null)
-                        yakinProfil = dusmanProfilleri[p];
-                    else if (dusmanProfilleri[p].uzakciMenzilliMi && uzakProfil == null)
-                        uzakProfil = dusmanProfilleri[p];
+                    if (!uygunDusmanProfilleri[p].uzakciMenzilliMi)
+                        yakinProfiller.Add(uygunDusmanProfilleri[p]);
+                    else
+                        uzakProfiller.Add(uygunDusmanProfilleri[p]);
                 }
 
-                if (yakinProfil == null) yakinProfil = dusmanProfilleri[Random.Range(0, dusmanProfilleri.Count)];
-                if (uzakProfil == null) uzakProfil = dusmanProfilleri[Random.Range(0, dusmanProfilleri.Count)];
+                if (yakinProfiller.Count == 0) yakinProfiller.AddRange(uygunDusmanProfilleri);
+                if (uzakProfiller.Count == 0) uzakProfiller.AddRange(uygunDusmanProfilleri);
             }
             else
             {
@@ -763,7 +918,8 @@ public class OyunDesteYoneticisi : MonoBehaviour
 
                 if (profilKullan)
                 {
-                    DusmanAskerProfili secilen = uzakciMi ? uzakProfil : yakinProfil;
+                    List<DusmanAskerProfili> liste = uzakciMi ? uzakProfiller : yakinProfiller;
+                    DusmanAskerProfili secilen = liste[grupIndex % liste.Count];
                     float dusmanCan = secilen.temelCan + (mevcutAy * 4.5f);
                     float dusmanHasar = secilen.temelHasar + (mevcutAy * 0.9f);
 
@@ -864,6 +1020,91 @@ public class OyunDesteYoneticisi : MonoBehaviour
 
         EliUceTamamlaVeHizala();
         kartOynamaKilidi = false;
+    }
+
+    private List<DusmanAskerProfili> AyinDusmanProfilleriniGetir()
+    {
+        List<DusmanAskerProfili> sonuc = new List<DusmanAskerProfili>();
+
+        int secilenKralIdx = PlayerPrefs.GetInt("SecilenKralIndex", 0);
+        int[] dusmanKrallar = new int[]
+        {
+            PlayerPrefs.GetInt("Dusman1Index", 1),
+            PlayerPrefs.GetInt("Dusman2Index", 2),
+            PlayerPrefs.GetInt("Dusman3Index", 3)
+        };
+        int aktifDusmanKralIdx = dusmanKrallar[(mevcutAy - 1) % dusmanKrallar.Length];
+
+        // Eğer kralDesteleri içinde rakip kralın kendi deste profili tanımlıysa doğrudan onun asker kartlarını kullan
+        if (kralDesteleri != null &&
+            aktifDusmanKralIdx >= 0 &&
+            aktifDusmanKralIdx < kralDesteleri.Count &&
+            aktifDusmanKralIdx != secilenKralIdx &&
+            kralDesteleri[aktifDusmanKralIdx] != null &&
+            kralDesteleri[aktifDusmanKralIdx].askerKartlari != null &&
+            kralDesteleri[aktifDusmanKralIdx].askerKartlari.Count > 0)
+        {
+            foreach (var kart in kralDesteleri[aktifDusmanKralIdx].askerKartlari)
+            {
+                if (kart == null) continue;
+                Sprite spr = (kart.seviyeGorselleri != null && kart.seviyeGorselleri.Length > 0) ? kart.seviyeGorselleri[0] : null;
+                if (spr == null) continue;
+
+                sonuc.Add(new DusmanAskerProfili
+                {
+                    dusmanAdi = kart.kartAdi,
+                    sprite = spr,
+                    uzakciMenzilliMi = kart.menzilliMi,
+                    saldiriMenzili = kart.menzilliMi ? Mathf.Max(2.8f, kart.saldiriMenzili) : 1.2f,
+                    temelCan = 25f + kart.temelHasar * 2f,
+                    temelHasar = kart.temelHasar,
+                    saldiriHizi = kart.temelSaldiriHizi,
+                    ozelMermiSprite = kart.ozelMermiSprite,
+                    mermiRengi = kart.mermiRengi
+                });
+            }
+            if (sonuc.Count > 0) return sonuc;
+        }
+
+        // Seçili kralın kendi asker spritelarını düşman havuzundan çıkar
+        HashSet<Sprite> oyuncuAskerSpritelari = new HashSet<Sprite>();
+        if (aktifKralDestesi != null && aktifKralDestesi.askerKartlari != null)
+        {
+            foreach (var kart in aktifKralDestesi.askerKartlari)
+            {
+                if (kart != null && kart.seviyeGorselleri != null)
+                {
+                    foreach (var s in kart.seviyeGorselleri)
+                        if (s != null) oyuncuAskerSpritelari.Add(s);
+                }
+            }
+        }
+
+        List<DusmanAskerProfili> filtrelenmis = new List<DusmanAskerProfili>();
+        if (dusmanProfilleri != null)
+        {
+            for (int i = 0; i < dusmanProfilleri.Count; i++)
+            {
+                var p = dusmanProfilleri[i];
+                if (p != null && p.sprite != null && !oyuncuAskerSpritelari.Contains(p.sprite))
+                    filtrelenmis.Add(p);
+            }
+        }
+
+        if (filtrelenmis.Count == 0 && dusmanProfilleri != null)
+            filtrelenmis.AddRange(dusmanProfilleri);
+
+        // Her rakip kral için farklı bir alt grup döndür
+        if (filtrelenmis.Count > 2)
+        {
+            int baslangic = ((aktifDusmanKralIdx - 1) * 2) % filtrelenmis.Count;
+            if (baslangic < 0) baslangic = 0;
+            for (int k = 0; k < 2; k++)
+                sonuc.Add(filtrelenmis[(baslangic + k) % filtrelenmis.Count]);
+            return sonuc;
+        }
+
+        return filtrelenmis;
     }
 
     public void AnaBinayaDusmanDegdi()
