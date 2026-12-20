@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using TMPro;
 
@@ -94,6 +95,9 @@ public class KralKaruselYoneticisi : MonoBehaviour
 
             int sabitSanalIndex = i;
             btn.onClick.AddListener(() => SanalKartaTiklandi(sabitSanalIndex));
+
+            KralKartSagTikYakala sagTik = yeniKart.gameObject.AddComponent<KralKartSagTikYakala>();
+            sagTik.kral = krallar[gercekIdx];
 
             kartObjeleri.Add(yeniKart);
             kartResimleri.Add(img);
@@ -340,5 +344,19 @@ public class KralKaruselYoneticisi : MonoBehaviour
         }
         tex.Apply();
         return Sprite.Create(tex, new Rect(0, 0, 16, 16), new Vector2(0.5f, 0.5f), 16f);
+    }
+}
+
+public class KralKartSagTikYakala : MonoBehaviour, IPointerClickHandler
+{
+    public KralTanimi kral;
+
+    public void OnPointerClick(PointerEventData eventData)
+    {
+        if (eventData.button == PointerEventData.InputButton.Right && kral != null && kral.kartGorseli != null)
+        {
+            string durum = kral.kilitliMi ? "Durum: Kilitli (Yakında)" : "Durum: Seçilebilir";
+            KartIncelemeYoneticisi.GosterGorsel(kral.kartGorseli, kral.kralAdi, durum);
+        }
     }
 }

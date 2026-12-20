@@ -781,11 +781,17 @@ public class OyunArayuzVeDuraklatma : MonoBehaviour
         return sonuc;
     }
 
+    public void DuraklatMenusuAc()
+    {
+        if (!savasSahnesindeMiyiz || blurHazirlaniyorMu || oyunDuraklatildiMi) return;
+        StartCoroutine(BlurluDuraklatmaRutini());
+    }
+
     public void OyunaDevamEt()
     {
         oyunDuraklatildiMi = false;
         blurHazirlaniyorMu = false;
-        Time.timeScale = 1f;
+        Time.timeScale = OyunDesteYoneticisi.AktifHizCarpani;
         if (!anaMenudeMiyiz) Cursor.visible = false;
         if (escDuraklatmaPerdesi != null) escDuraklatmaPerdesi.SetActive(false);
     }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
+using TMPro;
 
 public class DusmanTanitimYoneticisi : MonoBehaviour
 {
@@ -21,9 +22,14 @@ public class DusmanTanitimYoneticisi : MonoBehaviour
     public float kavisYuksekligi = 150f;         // Havada çizeceği yay yüksekliği
     public float ekrandaKalmaSuresi = 3.0f;      // 3 düşman dizildikten sonra ekranda kalma süresi
 
+    private int secilenKralIdx = 0;
+    private bool gecisBasladiMi = false;
+    private Coroutine dagitimRutini;
+
     void Start()
     {
         Time.timeScale = 1f;
+        secilenKralIdx = PlayerPrefs.GetInt("SecilenKralIndex", 0);
 
         if (spotArkaPlan != null)
         {
@@ -37,7 +43,90 @@ public class DusmanTanitimYoneticisi : MonoBehaviour
                 hedefSlotlar[i].gameObject.SetActive(false);
         }
 
-        StartCoroutine(DestedenSecVeDagitRutini());
+        AtlaButonunuOlustur();
+        dagitimRutini = StartCoroutine(DestedenSecVeDagitRutini());
+    }
+
+    private void AtlaButonunuOlustur()
+    {
+        Canvas hedefCanvas = FindFirstObjectByType<Canvas>();
+        if (hedefCanvas == null) return;
+
+        if (hedefCanvas.transform.Find("AtlaButonu") != null) return;
+
+        GameObject btnObj = new GameObject("AtlaButonu");
+        btnObj.transform.SetParent(hedefCanvas.transform, false);
+        btnObj.transform.SetAsLastSibling();
+
+        RectTransform rect = btnObj.AddComponent<RectTransform>();
+        rect.anchorMin = new Vector2(1f, 0f);
+        rect.anchorMax = new Vector2(1f, 0f);
+        rect.pivot = new Vector2(1f, 0f);
+        rect.anchoredPosition = new Vector2(-28f, 28f);
+        rect.sizeDelta = new Vector2(132f, 44f);
+
+        Image arkaPlan = btnObj.AddComponent<Image>();
+        arkaPlan.color = new Color(0.08f, 0.08f, 0.12f, 0.36f);
+
+        Outline kenar = btnObj.AddComponent<Outline>();
+        kenar.effectColor = new Color(1f, 1f, 1f, 0.26f);
+        kenar.effectDistance = new Vector2(1.5f, -1.5f);
+
+        Button btn = btnObj.AddComponent<Button>();
+        ColorBlock renkler = btn.colors;
+        renkler.normalColor = Color.white;
+        renkler.highlightedColor = new Color(1f, 0.92f, 0.65f, 1f);
+        renkler.pressedColor = new Color(0.85f, 0.85f, 0.85f, 1f);
+        btn.colors = renkler;
+        btn.onClick.AddListener(Atla);
+
+        GameObject yaziObj = new GameObject("AtlaYazi");
+        yaziObj.transform.SetParent(btnObj.transform, false);
+
+        RectTransform yRect = yaziObj.AddComponent<RectTransform>();
+        yRect.anchorMin = Vector2.zero;
+        yRect.anchorMax = Vector2.one;
+        yRect.offsetMin = Vector2.zero;
+        yRect.offsetMax = Vector2.zero;
+
+        TextMeshProUGUI tmp = yaziObj.AddComponent<TextMeshProUGUI>();
+        tmp.text = "ATLA >>";
+        tmp.fontSize = 22f;
+        tmp.alignment = TextAlignmentOptions.Center;
+        tmp.color = new Color(1f, 1f, 1f, 0.82f);
+        tmp.raycastTarget = false;
+
+        TextMeshProUGUI ornekYazi = hedefCanvas.GetComponentInChildren<TextMeshProUGUI>(true);
+        if (ornekYazi != null && ornekYazi.font != null)
+            tmp.font = ornekYazi.font;
+    }
+
+    public void Atla()
+    {
+        if (gecisBasladiMi) return;
+        if (dagitimRutini != null)
+            StopCoroutine(dagitimRutini);
+
+        HedefHaritayaGec();
+    }
+
+    private void HedefHaritayaGec()
+    {
+        if (gecisBasladiMi) return;
+        gecisBasladiMi = true;
+
+        string hedefHarita = "SampleScene";
+        if (tumKrallar.Count > 0)
+        {
+            int guvenliIdx = Mathf.Clamp(secilenKralIdx, 0, tumKrallar.Count - 1);
+            if (!string.IsNullOrWhiteSpace(tumKrallar[guvenliIdx].haritaSahneAdi))
+                hedefHarita = tumKrallar[guvenliIdx].haritaSahneAdi.Trim();
+        }
+
+        if (SahneGecisYoneticisi.Instance != null)
+            SahneGecisYoneticisi.Instance.SahneyeGec(hedefHarita);
+        else
+            SceneManager.LoadScene(hedefHarita);
     }
 
     private IEnumerator DestedenSecVeDagitRutini()
@@ -155,15 +244,6 @@ public class DusmanTanitimYoneticisi : MonoBehaviour
         yield return new WaitForSecondsRealtime(ekrandaKalmaSuresi);
 
         // 4. Seçili kralın haritasına (veya SampleScene'e) geç
-        string hedefHarita = "SampleScene";
-        if (tumKrallar.Count > 0 && !string.IsNullOrWhiteSpace(tumKrallar[secilenKralIdx].haritaSahneAdi))
-        {
-            hedefHarita = tumKrallar[secilenKralIdx].haritaSahneAdi.Trim();
-        }
-
-        if (SahneGecisYoneticisi.Instance != null)
-            SahneGecisYoneticisi.Instance.SahneyeGec(hedefHarita);
-        else
-            SceneManager.LoadScene(hedefHarita);
+        HedefHaritayaGec();
     }
 }

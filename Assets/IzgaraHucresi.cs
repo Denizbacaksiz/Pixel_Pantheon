@@ -8,7 +8,7 @@ public class IzgaraHucresi : MonoBehaviour
     [Header("Yerleşim ve Boyut Ayarları")]
     public SpriteRenderer binaGorseli;
     public Vector3 binaOfset = new Vector3(0f, 0.25f, 0f);
-    public float hedefGorselYuksekligi = 1.25f;
+    public float hedefGorselYuksekligi = 1.65f;
     public float yedekAskerBoyutu = 0.22f;
     public float yedekMermiBoyutu = 0.09f;
 
@@ -24,7 +24,10 @@ public class IzgaraHucresi : MonoBehaviour
 
     private float buffHasarBonusu = 0f;
     private float buffHizBonusu = 0f;
+    private float buffCanBonusu = 0f;
     private int buffMermiBonusu = 0;
+    private float kritikSans = 0f;
+    private float kritikHasarCarpani = 1.5f;
     private bool buffAldiMi = false;
 
     private Material orijinalMateryal;
@@ -95,6 +98,10 @@ public class IzgaraHucresi : MonoBehaviour
     {
         if (yerlesenKart == null || yerlesenKart.kartTuru != KartTuru.Bina) return;
 
+        KartOzellikTuru ozellik = yerlesenKart.OzellikTurunuGetir();
+        if (ozellik == KartOzellikTuru.BulutKulesi || ozellik == KartOzellikTuru.AegisSunagi)
+            return;
+
         OyunDesteYoneticisi yonetici = FindFirstObjectByType<OyunDesteYoneticisi>();
         if (yonetici == null || !yonetici.SavasAktifMi()) return;
 
@@ -103,37 +110,84 @@ public class IzgaraHucresi : MonoBehaviour
 
         if (kuleAtisSayaci >= bekleme)
         {
-            List<AskerBirimi> hedefler = EnYakinDusmanlariBul(Mathf.Max(1, guncelMermiSayisi));
+            float menzil = (ozellik == KartOzellikTuru.ZeusHeykeli)
+                ? (yerlesenKart.saldiriMenzili > 1f ? yerlesenKart.saldiriMenzili : 5.5f)
+                : float.MaxValue;
+
+            List<AskerBirimi> hedefler = EnYakinDusmanlariBul(Mathf.Max(1, guncelMermiSayisi), menzil);
             if (hedefler.Count > 0)
             {
                 kuleAtisSayaci = 0f;
                 float mBoyut = (yonetici != null) ? yonetici.ortakMermiBoyutu : yedekMermiBoyutu;
                 Vector3 cikisNoktasi = transform.position + binaOfset + new Vector3(0f, 0.35f, 0f);
+
                 for (int i = 0; i < hedefler.Count; i++)
                 {
-                    MermiObjesi.Firlat(
-                        cikisNoktasi,
-                        hedefler[i].transform,
-                        guncelHasar,
-                        yerlesenKart.ozelMermiSprite,
-                        yerlesenKart.mermiRengi,
-                        dusmanMi: false,
-                        boyut: mBoyut
-                    );
+                    bool kritikMi = (kritikSans > 0f && Random.value < kritikSans);
+                    float vurulanHasar = kritikMi ? (guncelHasar * kritikHasarCarpani) : guncelHasar;
+
+                    if (ozellik == KartOzellikTuru.ZeusHeykeli)
+                    {
+                        StartCoroutine(ElektrikArkiEfekti(cikisNoktasi, hedefler[i].transform.position));
+                        hedefler[i].HasarAl(vurulanHasar);
+                        if (kritikMi)
+                            hedefler[i].UcusanYaziOlustur("KRİTİK!", new Color(1f, 0.85f, 0.2f));
+                    }
+                    else
+                    {
+                        MermiObjesi.Firlat(
+                            cikisNoktasi,
+                            hedefler[i].transform,
+                            vurulanHasar,
+                            yerlesenKart.ozelMermiSprite,
+                            yerlesenKart.mermiRengi,
+                            dusmanMi: false,
+                            boyut: mBoyut
+                        );
+                    }
                 }
             }
         }
     }
 
-    private List<AskerBirimi> EnYakinDusmanlariBul(int adet)
+    private IEnumerator ElektrikArkiEfekti(Vector3 baslangic, Vector3 bitis)
+    {
+        GameObject arkObj = new GameObject("ZeusElektrikArki");
+        LineRenderer lr = arkObj.AddComponent<LineRenderer>();
+        lr.positionCount = 6;
+        for (int i = 0; i < 6; i++)
+        {
+            float t = i / 5f;
+            Vector3 p = Vector3.Lerp(baslangic, bitis, t);
+            if (i > 0 && i < 5)
+            {
+                p.x += Random.Range(-0.16f, 0.16f);
+                p.y += Random.Range(-0.16f, 0.16f);
+            }
+            lr.SetPosition(i, p);
+        }
+        lr.startWidth = 0.09f;
+        lr.endWidth = 0.05f;
+        lr.material = new Material(Shader.Find("Sprites/Default"));
+        lr.startColor = new Color(0.45f, 0.92f, 1f, 1f);
+        lr.endColor = Color.white;
+        lr.sortingOrder = 95;
+
+        yield return new WaitForSeconds(0.14f);
+        if (arkObj != null) Destroy(arkObj);
+    }
+
+    private List<AskerBirimi> EnYakinDusmanlariBul(int adet, float maksMenzil = float.MaxValue)
     {
         AskerBirimi[] tumAskerler = FindObjectsByType<AskerBirimi>();
         List<AskerBirimi> dusmanListesi = new List<AskerBirimi>();
 
         for (int i = 0; i < tumAskerler.Length; i++)
         {
-            if (tumAskerler[i] != null && tumAskerler[i].dusmanMi)
-                dusmanListesi.Add(tumAskerler[i]);
+            if (tumAskerler[i] == null || !tumAskerler[i].dusmanMi) continue;
+            if (maksMenzil < float.MaxValue && Vector2.Distance(transform.position, tumAskerler[i].transform.position) > maksMenzil)
+                continue;
+            dusmanListesi.Add(tumAskerler[i]);
         }
 
         dusmanListesi.Sort((a, b) =>
@@ -159,7 +213,17 @@ public class IzgaraHucresi : MonoBehaviour
     {
         if (gelenKart == null) return false;
 
-        // Buff kartları sadece ASKER birimlerine basılabilir; binalara basılamaz
+        KartOzellikTuru ozellik = gelenKart.OzellikTurunuGetir();
+
+        // Fırtına Rüzgarı herhangi bir kareye (alan seçimi olarak) oynanabilir
+        if (ozellik == KartOzellikTuru.FirtinaRuzgari)
+            return true;
+
+        // İlahi Gazap hem kulelere hem asker birimlerine kalıcı olarak uygulanabilir
+        if (ozellik == KartOzellikTuru.IlahiGazap)
+            return yerlesenKart != null;
+
+        // Diğer Buff kartları sadece ASKER birimlerine basılabilir; binalara basılamaz
         if (gelenKart.kartTuru == KartTuru.Buff)
             return yerlesenKart != null && yerlesenKart.kartTuru == KartTuru.Asker;
 
@@ -192,10 +256,27 @@ public class IzgaraHucresi : MonoBehaviour
     {
         if (!KartKabulEdilirMi(gelenKart)) return false;
 
-        if (gelenKart.kartTuru == KartTuru.Buff)
+        KartOzellikTuru ozellik = gelenKart.OzellikTurunuGetir();
+
+        if (ozellik == KartOzellikTuru.FirtinaRuzgari)
+        {
+            OyunDesteYoneticisi yonetici = FindFirstObjectByType<OyunDesteYoneticisi>();
+            if (yonetici != null)
+                yonetici.FirtinaRuzgariUygula(transform.position, gelenKart.ozelEtkiYaricapi, gelenKart.firtinaSuresi);
+            return true;
+        }
+
+        if (ozellik == KartOzellikTuru.IlahiGazap)
+        {
+            kritikSans = (kritikSans <= 0f) ? 0.25f : Mathf.Min(0.85f, kritikSans + 0.15f);
+            kritikHasarCarpani += Mathf.Max(0.25f, gelenKart.kritikCarpaniArtisi);
+            buffAldiMi = true;
+        }
+        else if (gelenKart.kartTuru == KartTuru.Buff)
         {
             buffHasarBonusu += gelenKart.ekstraHasarBonusu;
             buffHizBonusu += gelenKart.ekstraHizBonusu;
+            buffCanBonusu += gelenKart.ekstraCanBonusu;
             buffMermiBonusu += gelenKart.ekstraMermiBonusu;
             buffAldiMi = true;
         }
@@ -315,7 +396,7 @@ public class IzgaraHucresi : MonoBehaviour
                 askerSprite,
                 hedefAskerBoyutu,
                 dusman: false,
-                hp: 25f + (mevcutSeviye * 12f),
+                hp: 25f + (mevcutSeviye * 12f) + buffCanBonusu,
                 dmg: guncelHasar,
                 atkSpd: guncelSaldiriHizi,
                 menzilli: yerlesenKart.menzilliMi,
@@ -324,6 +405,11 @@ public class IzgaraHucresi : MonoBehaviour
                 mermiRenk: yerlesenKart.mermiRengi,
                 mermiOlcek: hedefMermiBoyutu
             );
+            if (kritikSans > 0f)
+            {
+                birim.kritikSans = kritikSans;
+                birim.kritikHasarCarpani = kritikHasarCarpani;
+            }
             manganinAskerleri.Add(birim);
         }
     }

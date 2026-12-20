@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 
-public class SuruklenebilirBinaKarti : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
+public class SuruklenebilirBinaKarti : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
     [Header("Bu Kartın Verisi")]
     public OyunKartVerisi kartVerisi;
@@ -24,6 +24,7 @@ public class SuruklenebilirBinaKarti : MonoBehaviour, IPointerEnterHandler, IPoi
     private int baslangicSiblingIndex;
 
     private bool surukleniyorMu = false;
+    private bool copUzerindeMi = false;
     private IzgaraHucresi uzerindekiHucre;
 
     void Awake()
@@ -98,21 +99,52 @@ public class SuruklenebilirBinaKarti : MonoBehaviour, IPointerEnterHandler, IPoi
         hedefOlcek = Vector3.one;
     }
 
+    public void OnPointerClick(PointerEventData eventData)
+    {
+        if (eventData.button == PointerEventData.InputButton.Right && !surukleniyorMu && kartVerisi != null)
+        {
+            KartIncelemeYoneticisi.Goster(kartVerisi, kartUIResmi != null ? kartUIResmi.sprite : null);
+        }
+    }
+
     public void OnBeginDrag(PointerEventData eventData)
     {
+        if (eventData.button != PointerEventData.InputButton.Left) return;
+        if (KartIncelemeYoneticisi.IncelemeAcikMi) return;
+
         OyunDesteYoneticisi yonetici = FindFirstObjectByType<OyunDesteYoneticisi>();
         if (yonetici != null && !yonetici.KartOynanabilirMi()) return;
 
         surukleniyorMu = true;
+        copUzerindeMi = false;
         hedefAci = 0f;
         transform.SetAsLastSibling();
         hedefOlcek = Vector3.one * suruklemeOlcegi;
+
+        if (yonetici != null && (kartVerisi == null || kartVerisi.kartTuru != KartTuru.AnaBina || yonetici.AnaBinaKurulduMu()))
+        {
+            yonetici.CopKutusunuGoster(true);
+        }
     }
 
     public void OnDrag(PointerEventData eventData)
     {
         if (!surukleniyorMu || anaCanvas == null) return;
         rectTransform.anchoredPosition += eventData.delta / anaCanvas.scaleFactor;
+
+        OyunDesteYoneticisi yonetici = FindFirstObjectByType<OyunDesteYoneticisi>();
+        Camera uiCam = anaCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : anaCanvas.worldCamera;
+        copUzerindeMi = yonetici != null && yonetici.CopKutusununUzerindeMi(eventData.position, uiCam);
+
+        if (copUzerindeMi)
+        {
+            if (uzerindekiHucre != null)
+            {
+                uzerindekiHucre.SecimVurgusuAyarla(false);
+                uzerindekiHucre = null;
+            }
+            return;
+        }
 
         Vector2 dunyaNoktasi = Camera.main.ScreenToWorldPoint(eventData.position);
         Collider2D carpan = Physics2D.OverlapPoint(dunyaNoktasi);
@@ -138,8 +170,24 @@ public class SuruklenebilirBinaKarti : MonoBehaviour, IPointerEnterHandler, IPoi
         if (!surukleniyorMu) return;
         surukleniyorMu = false;
 
+        OyunDesteYoneticisi desteYoneticisi = FindFirstObjectByType<OyunDesteYoneticisi>();
+        if (desteYoneticisi != null)
+            desteYoneticisi.CopKutusunuGoster(false);
+
         if (uzerindekiHucre != null)
             uzerindekiHucre.SecimVurgusuAyarla(false);
+
+        if (copUzerindeMi)
+        {
+            copUzerindeMi = false;
+            OyunKartVerisi atilanVeri = kartVerisi;
+            uzerindekiHucre = null;
+            gameObject.SetActive(false);
+
+            if (desteYoneticisi != null)
+                desteYoneticisi.KartOynandi(atilanVeri);
+            return;
+        }
 
         if (uzerindekiHucre != null && uzerindekiHucre.KartiUygula(kartVerisi))
         {
@@ -147,7 +195,6 @@ public class SuruklenebilirBinaKarti : MonoBehaviour, IPointerEnterHandler, IPoi
             uzerindekiHucre = null;
             gameObject.SetActive(false);
 
-            OyunDesteYoneticisi desteYoneticisi = FindFirstObjectByType<OyunDesteYoneticisi>();
             if (desteYoneticisi != null)
             {
                 desteYoneticisi.KartOynandi(yerlesenVeri);
